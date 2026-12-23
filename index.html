@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#f3f4f6">
+<meta name="apple-mobile-web-app-title" content="รายจ่าย">
+<title>บันทึกรายจ่าย</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:#f3f4f6;color:#1c1f24;font:16px/1.6 "Noto Sans Thai",Tahoma,sans-serif}
+iframe{position:fixed;inset:0;width:100%;height:100%;border:0}
+section{max-width:400px;margin:auto;padding:48px 20px;text-align:center}
+img{width:112px;height:112px;border-radius:26px;display:block;margin:0 auto 14px}
+h1{font-size:22px;font-weight:600;margin:0 0 8px}p{margin:0 0 16px}
+label{display:block;text-align:left;font-size:14px;color:#5b626d}
+input{display:block;width:100%;height:50px;font:inherit;border:1px solid #c5cad1;border-radius:10px;padding:0 12px;margin:4px 0 12px;background:#fff;color:#1c1f24}
+button{font:inherit;width:100%;min-height:50px;border:0;border-radius:10px;background:none;color:#1f6f8b;font-weight:500;cursor:pointer}
+.main{background:#1f6f8b;color:#fff;font-weight:600}
+:focus-visible{outline:3px solid #1f6f8b;outline-offset:2px}
+.err{color:#b3261e;text-align:left}
+#wait{position:fixed;inset:0;background:#f3f4f6;padding-top:30vh;text-align:center;color:#5b626d}
+</style>
+</head>
+<body>
+<section id="install" hidden>
+  <img src="icon-192.png" alt=""><h1>บันทึกรายจ่าย</h1>
+  <p id="how"></p>
+  <button class="main" id="add" hidden>ติดตั้งแอป</button>
+  <button id="skip">ใช้ในเบราว์เซอร์โดยไม่ติดตั้ง</button>
+</section>
+<section id="link" hidden>
+  <img src="icon-192.png" alt=""><h1>เชื่อมกับเว็บรายจ่าย</h1>
+  <p>วางลิงก์เว็บแอปครั้งเดียว แอปจะจำไว้ในเครื่องนี้</p>
+  <form id="f"><label>ลิงก์เว็บแอป (ลงท้ายด้วย /exec)<input id="u" type="url" autocomplete="off" placeholder="https://script.google.com/…/exec"></label>
+  <p class="err" id="e" role="alert" hidden></p><button class="main">เริ่มใช้</button></form>
+</section>
+<section id="fail" hidden>
+  <img src="icon-192.png" alt=""><h1>เปิดหน้ารายจ่ายไม่ได้</h1>
+  <p>เช็กอินเทอร์เน็ตแล้วลองใหม่ ถ้ายังไม่ได้ ลิงก์อาจเปลี่ยน หรือยังไม่ได้ทำให้ใช้งานได้เป็นเวอร์ชันใหม่</p>
+  <button class="main" id="again">ลองใหม่</button><button id="change">เปลี่ยนลิงก์</button>
+</section>
+<div id="wait" hidden><img src="icon-192.png" alt="">กำลังเปิด…</div>
+<script>
+(function(){
+const $=i=>document.getElementById(i),KEY='budget-link',
+  app=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true,
+  ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),
+  OK=/^https:\/\/script\.google\.com\/(a\/macros\/[^\/?#]+|macros)\/s\/[\w-]+\/exec$/;
+let mem='',frame=null,timer,ask=null;
+const get=()=>{try{return localStorage.getItem(KEY)||mem}catch(e){return mem}},
+  set=v=>{mem=v;try{localStorage.setItem(KEY,v)}catch(e){}},
+  show=id=>['install','link','fail','wait'].forEach(x=>$(x).hidden=x!==id);
+function start(){
+  const u=get();
+  if(!OK.test(u)){$('u').value=u;return show('link')}
+  if(frame)frame.remove();
+  frame=document.createElement('iframe');frame.title='บันทึกรายจ่าย';frame.src=u;
+  document.body.prepend(frame);show('wait');
+  clearTimeout(timer);timer=setTimeout(()=>{frame.hidden=true;show('fail')},25000);
+}
+// หน้ารายจ่ายส่งข้อความนี้มาเมื่อเปิดสำเร็จ
+addEventListener('message',e=>{
+  if(e.data!=='budget-ready'||!frame||!/^https:\/\/([\w-]+\.googleusercontent\.com|script\.google\.com)$/.test(e.origin))return;
+  clearTimeout(timer);frame.hidden=false;show('');
+});
+$('f').onsubmit=e=>{e.preventDefault();
+  const v=$('u').value.trim().replace(/[?#].*$/,''),ok=OK.test(v);
+  $('e').hidden=ok;$('e').textContent=/\/dev$/.test(v)?'ลิงก์นี้เป็นลิงก์ทดสอบ ใช้ลิงก์ที่ลงท้ายด้วย /exec':'ลิงก์ไม่ถูกต้อง ต้องขึ้นต้นด้วย https://script.google.com และลงท้ายด้วย /exec';
+  if(ok){set(v);start()}};
+$('again').onclick=start;
+$('change').onclick=()=>{$('u').value=get();show('link')};
+$('skip').onclick=start;
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;$('add').hidden=false;$('how').textContent='กดติดตั้ง แล้วเปิดแอปจากหน้าจอหลัก'});
+$('add').onclick=async()=>{if(!ask)return;ask.prompt();const r=await ask.userChoice;ask=null;$('add').hidden=true;
+  $('how').textContent=r.outcome==='accepted'?'กำลังติดตั้ง เสร็จแล้วเปิดแอปจากหน้าจอหลักได้เลย':'ถ้าจะติดตั้งทีหลัง กดเมนู ⋮ แล้วเลือก เพิ่มลงในหน้าจอหลัก'};
+if(app)start();
+else{$('how').textContent=ios?'เปิดหน้านี้ใน Safari กดปุ่มแชร์ แล้วเลือก “เพิ่มไปยังหน้าจอโฮม”':'เปิดหน้านี้ใน Chrome กดเมนู ⋮ แล้วเลือก “เพิ่มลงในหน้าจอหลัก”';show('install')}
+})();
+</script>
+</body>
+</html>
