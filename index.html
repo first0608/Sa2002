@@ -25,6 +25,7 @@ button{font:inherit;width:100%;min-height:50px;border:0;border-radius:10px;backg
 :focus-visible{outline:3px solid #1f6f8b;outline-offset:2px}
 .err{color:#b3261e;text-align:left}
 #wait{position:fixed;inset:0;background:#f3f4f6;padding-top:30vh;text-align:center;color:#5b626d}
+#bar{position:fixed;left:0;right:0;bottom:0;display:flex;align-items:center;gap:6px;padding:6px 14px;background:#fff;border-top:1px solid #d9dde2;font-size:14px}#bar span{flex:1}#bar button{width:auto;min-height:44px;padding:0 8px}
 </style>
 </head>
 <body>
@@ -45,15 +46,19 @@ button{font:inherit;width:100%;min-height:50px;border:0;border-radius:10px;backg
   <p>เช็กอินเทอร์เน็ตแล้วลองใหม่ ถ้ายังไม่ได้ ลิงก์อาจเปลี่ยน หรือยังไม่ได้ทำให้ใช้งานได้เป็นเวอร์ชันใหม่</p>
   <button class="main" id="again">ลองใหม่</button><button id="change">เปลี่ยนลิงก์</button>
 </section>
+<div id="bar" hidden><span>หน้าไม่ขึ้นใช่ไหม</span><button id="again2">ลองใหม่</button><button id="direct">เปิดหน้าเว็บตรง</button></div>
 <div id="wait" hidden><img src="icon-192.png" alt="">กำลังเปิด…</div>
 <script>
+// ▼▼ วางลิงก์เว็บแอปที่ลงท้ายด้วย /exec ในเครื่องหมายคำพูด ▼▼
+const LINK = 'https://script.google.com/macros/s/AKfycbxoY_h8brOkgWjtjyIMAPasbqvp8DCIUYvLdj2_nwv3Dty7A1FMgP2ZlAHXCaESbrVZ-A/exec';
+// ▲▲ แก้แค่บรรทัดนี้ ▲▲
 (function(){
 const $=i=>document.getElementById(i),KEY='budget-link',
   app=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true,
   ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1),
   OK=/^https:\/\/script\.google\.com\/(a\/macros\/[^\/?#]+|macros)\/s\/[\w-]+\/exec$/;
-let mem='',frame=null,timer,ask=null;
-const get=()=>{try{return localStorage.getItem(KEY)||mem}catch(e){return mem}},
+let ready=false,mem='',frame=null,timer,ask=null;
+const get=()=>{const k=LINK.trim().replace(/[?#].*$/,'');if(OK.test(k))return k;try{return localStorage.getItem(KEY)||mem}catch(e){return mem}},
   set=v=>{mem=v;try{localStorage.setItem(KEY,v)}catch(e){}},
   show=id=>['install','link','fail','wait'].forEach(x=>$(x).hidden=x!==id);
 function start(){
@@ -62,18 +67,23 @@ function start(){
   if(frame)frame.remove();
   frame=document.createElement('iframe');frame.title='บันทึกรายจ่าย';frame.src=u;
   document.body.prepend(frame);show('wait');
-  clearTimeout(timer);timer=setTimeout(()=>{frame.hidden=true;show('fail')},25000);
+  ready=false;$('bar').hidden=true;clearTimeout(timer);
+  timer=setTimeout(()=>{frame.remove();frame=null;show('fail')},30000);
+  // โหลดแล้วแต่ยังไม่ได้รับสัญญาณ: เปิดให้เห็นหน้าจริง พร้อมแถบช่วยเหลือ
+  frame.onload=()=>{if(ready)return;clearTimeout(timer);timer=setTimeout(()=>{show('');$('bar').hidden=false},10000)};
 }
 // หน้ารายจ่ายส่งข้อความนี้มาเมื่อเปิดสำเร็จ
 addEventListener('message',e=>{
   if(e.data!=='budget-ready'||!frame||!/^https:\/\/([\w-]+\.googleusercontent\.com|script\.google\.com)$/.test(e.origin))return;
-  clearTimeout(timer);frame.hidden=false;show('');
+  ready=true;clearTimeout(timer);$('bar').hidden=true;show('');
 });
 $('f').onsubmit=e=>{e.preventDefault();
   const v=$('u').value.trim().replace(/[?#].*$/,''),ok=OK.test(v);
   $('e').hidden=ok;$('e').textContent=/\/dev$/.test(v)?'ลิงก์นี้เป็นลิงก์ทดสอบ ใช้ลิงก์ที่ลงท้ายด้วย /exec':'ลิงก์ไม่ถูกต้อง ต้องขึ้นต้นด้วย https://script.google.com และลงท้ายด้วย /exec';
   if(ok){set(v);start()}};
-$('again').onclick=start;
+$('again').onclick=$('again2').onclick=start;
+$('direct').onclick=()=>{location.href=get()};
+$('change').hidden=OK.test(LINK.trim().replace(/[?#].*$/,''));
 $('change').onclick=()=>{$('u').value=get();show('link')};
 $('skip').onclick=start;
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;$('add').hidden=false;$('how').textContent='กดติดตั้ง แล้วเปิดแอปจากหน้าจอหลัก'});
